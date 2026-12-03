@@ -1,0 +1,28 @@
+Verificación en instancia Cloud, diciembre de 2026
+ Container gp_db  Healthy
+ Container gp_web  Healthy
+OK: HTML y JavaScript del frontend.
+[smoke] health
+[smoke] login
+[smoke] next-number
+[smoke] informes
+[smoke] OK
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+0004_limpiar_docx (head)
+OK: validación de número manual (PRD-PP-AAAA-NNNN).
+OK: 10 sesiones simultáneas válidas para 'usuario_f1bbf0f6'.
+Trabajadores: 10
+Exitosos: 10  Errores: 0
+Números asignados (ordenados):
+  PRD-PP-2099-0001
+  PRD-PP-2099-0002
+  PRD-PP-2099-0003
+  PRD-PP-2099-0004
+  PRD-PP-2099-0005
+  PRD-PP-2099-0006
+  PRD-PP-2099-0007
+  PRD-PP-2099-0008
+  PRD-PP-2099-0009
+  PRD-PP-2099-0010
+OK: concurrencia verificada (sin duplicados, secuencia consecutiva, contador consistente).

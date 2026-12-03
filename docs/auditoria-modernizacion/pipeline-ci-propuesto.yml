@@ -1,0 +1,76 @@
+# Propuesta para .github/workflows/ci.yml una vez aprobada.
+# Prerrequisito: versionar frontend/package-lock.json en el PR de activación.
+name: Verificar informesmunicipio
+
+'on':
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Preparar configuración efímera
+        shell: bash
+        run: |
+          umask 077
+          sed -E '/^(APP_DOMAIN|APP_URL|POSTGRES_PASSWORD|DATABASE_URL|SECRET_KEY|ADMIN_PASSWORD)=/d' .env.example > .env
+          db_password=$(openssl rand -hex 24)
+          admin_password=$(openssl rand -hex 24)
+          printf '::add-mask::%s\n' "$db_password" "$admin_password"
+          printf '%s\n' APP_DOMAIN=localhost APP_URL=http://localhost >> .env
+          printf 'POSTGRES_PASSWORD=%s\nDATABASE_URL=postgresql+psycopg://informes_user:%s@db:5432/informes_produccion\n' "$db_password" "$db_password" >> .env
+          printf 'SECRET_KEY=%s\nADMIN_PASSWORD=%s\n' "$(openssl rand -hex 32)" "$admin_password" >> .env
+          test -f frontend/package-lock.json
+      - name: Compilar y levantar PostgreSQL, API y Nginx
+        run: docker compose up -d --build --wait --wait-timeout 180
+      - name: Verificar API autenticada
+        shell: bash
+        run: |
+          export ADMIN_USERNAME ADMIN_PASSWORD
+          ADMIN_USERNAME=$(sed -n 's/^ADMIN_USERNAME=//p' .env)
+          ADMIN_PASSWORD=$(sed -n 's/^ADMIN_PASSWORD=//p' .env)
+          curl --noproxy 127.0.0.1 -fsS http://127.0.0.1/ -o /dev/null
+          NO_PROXY=127.0.0.1 no_proxy=127.0.0.1 bash scripts/smoke_test.sh http://127.0.0.1
+      - name: Validar numeración, sesiones y concurrencia
+        shell: bash
+        run: |
+          docker compose exec -T backend alembic current
+          for suite in test_numero_manual test_multiple_sessions test_concurrency_numbering; do
+            docker compose exec -T backend python -m "tests.$suite"
+          done
+      - name: Validar DOCX y PDF
+        run: |
+          docker compose exec -T backend python - <<'PY'
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          from zipfile import ZipFile
+          import app.models
+          from app.core.config import settings
+          from app.services.docx_service import generate_docx
+          from app.services.pdf_service import generate_pdf
+          from tests.test_doc_generation import make_informe
+          with TemporaryDirectory() as directory:
+              settings.documents_dir = directory
+              informe = make_informe(Path(directory))
+              informe.docx_path = generate_docx(informe)
+              with ZipFile(informe.docx_path) as archive:
+                  assert "word/document.xml" in archive.namelist()
+              assert Path(generate_pdf(informe)).read_bytes().startswith(b"%PDF-")
+          PY
+      - name: Apagar servicios efímeros
+        if: always()
+        run: docker compose down --volumes

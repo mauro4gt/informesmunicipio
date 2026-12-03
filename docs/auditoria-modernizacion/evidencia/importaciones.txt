@@ -1,0 +1,2 @@
+Módulos Python escaneados: 45
+Ciclos entre importaciones absolutas explícitas: []
