@@ -55,4 +55,4 @@ def test_generate_docx(tmp_path, monkeypatch):
     inf = make_informe(tmp_path)
     path = generate_docx(inf)
     assert path.endswith('.docx')
-    assert (tmp_path / 'PRD-PP-2026-0999_PROYECTO_TEST.docx').exists()
+    assert (tmp_path / 'informes' / str(inf.id) / 'informe.docx').exists()

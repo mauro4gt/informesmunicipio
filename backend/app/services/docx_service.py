@@ -13,6 +13,7 @@ from docx.oxml.ns import qn
 from docx.shared import Cm, Inches, Pt, RGBColor
 
 from app.core.config import settings
+from app.services.document_storage import save_docx
 
 
 def _set_run_font(run, name='Carlito', size=10, bold=False, italic=False, color=None):
@@ -480,11 +481,4 @@ def generate_docx(informe) -> str:
     _section_title(doc, '7. FIRMAS DE RESPONSABILIDAD')
     _add_signatures(doc, list(informe.firmantes))
 
-    # save
-    docs_dir = Path(settings.documents_dir)
-    docs_dir.mkdir(parents=True, exist_ok=True)
-    safe_project = ''.join(ch for ch in (informe.proyecto_nombre or 'PROYECTO') if ch.isalnum() or ch in ('-', '_')).strip('_') or 'PROYECTO'
-    filename = f"{informe.numero}_{safe_project}.docx"
-    out_path = docs_dir / filename
-    doc.save(str(out_path))
-    return str(out_path)
+    return save_docx(doc, informe.id)

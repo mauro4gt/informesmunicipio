@@ -43,3 +43,38 @@ Cada pestaña del navegador conserva su propia sesión (`sessionStorage`). Vario
 - **502 Bad Gateway**: backend reiniciado/recreado; ejecutar `podman compose restart web`.
 - **PDF falla**: revisar logs backend; confirmar `soffice` en contenedor; DOCX debe seguir descargable.
 - **Error numeración/permisos**: revisar conexión DB, migraciones y logs.
+
+## Separación de documentos históricos por informe
+
+Antes de actualizar a la migración `0005_documentos_por_informe`, detener las
+escrituras y respaldar juntos PostgreSQL y el volumen de documentos. Aplicar
+`alembic upgrade head` con el volumen real montado y el backend anterior detenido.
+El contenedor ejecuta este comando al arrancar. La migración copia los archivos
+cuya pertenencia puede determinar y conserva los originales. Las rutas nuevas
+son `documents/informes/<id>/informe.docx` y `informe.pdf` en el mismo directorio.
+
+Revisar en los logs de migración los mensajes **Revisión de respaldo pendiente**.
+Identifican el ID, formato y motivo. Las rutas pendientes se conservan como
+referencia y la API devuelve HTTP 409 para el documento afectado. Si el PDF ya
+existe en su ruta verificada, se puede descargar aunque el DOCX siga pendiente.
+
+Para recuperar un caso, cotejar el ID y el contenido del informe con un respaldo
+tomado antes de la colisión. Guardar el archivo verificado en la carpeta de ese
+ID, con el nombre interno correspondiente y permisos del backend. En una
+transacción, actualizar la columna `docx_path` o `pdf_path` de ese ID a la ruta
+absoluta nueva. Antes de actualizar, confirmar que la columna conserva la ruta
+pendiente revisada. Verificar la descarga y registrar el origen del archivo.
+Si el original no se encuentra, escalar a gestión documental para decidir si
+procede reconstruirlo como una nueva copia. Un archivo plano sin referencia
+en la base requiere atribución manual antes de recuperarlo.
+
+Mantener una copia del volumen y la base anteriores a la migración. Volver a
+ejecutar una versión anterior que genere archivos por número reintroduce el
+riesgo de colisión. En caso de reversa, mantener las escrituras suspendidas
+hasta confirmar una versión que conserve las rutas por ID.
+
+Para verificar la reutilización con todos los servicios instalados, ejecutar
+`python -m tests.test_document_isolation` dentro del backend de una instancia
+descartable. La prueba deja informes de ejemplo con el año 2098. La prueba
+de migración puede ejecutarse con `python -m unittest tests.test_document_migration`
+y usa SQLite y archivos temporales.

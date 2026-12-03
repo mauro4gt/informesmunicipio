@@ -17,6 +17,7 @@ from app.models.informe import Informe
 from app.models.script_bd import ScriptBD
 from app.models.usuario import Usuario
 from app.schemas.informe import InformeCreate, InformeListOut, InformeOut
+from app.services.document_storage import is_legacy_path
 from app.services.numbering import (
     allocate_numero,
     ensure_counter,
@@ -167,7 +168,7 @@ def obtener(informe_id: int, db: Session = Depends(get_db), _: Usuario = Depends
 @router.put("/{informe_id}", response_model=InformeOut)
 def actualizar(informe_id: int, payload: InformeCreate, db: Session = Depends(get_db), _: Usuario = Depends(get_current_user)):
     _validar(payload)
-    informe = db.get(Informe, informe_id)
+    informe = db.get(Informe, informe_id, with_for_update=True)
     if not informe:
         raise HTTPException(status_code=404, detail="Informe no encontrado.")
     if informe.estado == "Anulado":
@@ -181,8 +182,10 @@ def actualizar(informe_id: int, payload: InformeCreate, db: Session = Depends(ge
         informe.anio = anio
         informe.secuencial = secuencial
         _aplicar_hijos(db, informe, payload)
-        informe.docx_path = None
-        informe.pdf_path = None
+        if not is_legacy_path(informe.id, informe.docx_path, "docx"):
+            informe.docx_path = None
+        if not is_legacy_path(informe.id, informe.pdf_path, "pdf"):
+            informe.pdf_path = None
         db.flush()
         sincronizar_contador(db, anio, secuencial)
         db.commit()
