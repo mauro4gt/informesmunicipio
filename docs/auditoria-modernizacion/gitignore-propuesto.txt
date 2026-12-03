@@ -1,0 +1,14 @@
+# Añadir después de revisar coincidencias con git check-ignore:
+.env.*
+!.env.example
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+coverage/
+*.bak
+*.swp
+npm-debug.log*
+*.sql.gz
+# Mantener las reglas existentes de documents y backups.
+# Versionar package-lock.json y el lock Python aprobado.
+# Evaluar referencia/ por clasificación documental antes de adoptar reglas.
