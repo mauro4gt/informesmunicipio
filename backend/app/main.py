@@ -1,7 +1,9 @@
 import logging
 
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.core.config import settings
 from app.core.init_db import init_db
@@ -49,3 +51,18 @@ def on_startup():
 @app.get("/health")
 def health():
     return {"status": "ok", "service": "generador-produccion"}
+
+
+if settings.frontend_dir is not None:
+    frontend = settings.frontend_dir
+    index = frontend / "index.html"
+    if not index.is_file():
+        raise RuntimeError("Falta index.html en FRONTEND_DIR.")
+
+    app.mount("/assets", StaticFiles(directory=frontend / "assets"), name="frontend-assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def frontend_page(path: str):
+        if path.partition("/")[0] in {"api", "assets"}:
+            raise HTTPException(status_code=404, detail="Not Found")
+        return FileResponse(index, headers={"Cache-Control": "no-cache"})

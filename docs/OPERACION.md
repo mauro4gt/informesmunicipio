@@ -78,3 +78,29 @@ Para verificar la reutilización con todos los servicios instalados, ejecutar
 descartable. La prueba deja informes de ejemplo con el año 2098. La prueba
 de migración puede ejecutarse con `python -m unittest tests.test_document_migration`
 y usa SQLite y archivos temporales.
+
+## Despliegue en una plataforma de un solo contenedor
+
+Para un servicio Docker que compila desde GitHub, dejar **Root Directory** vacío
+(raíz del repositorio) y usar **Dockerfile Path** `./Dockerfile`. Este Dockerfile
+compila React y sirve la aplicación y `/api` desde el mismo origen. Sigue el
+`PORT` que proporciona la plataforma y expone `/health` para la comprobación
+de salud. Docker Compose sigue siendo una opción para alojar también la base.
+
+Configurar en el servicio `DATABASE_URL` con una conexión PostgreSQL persistente,
+`SECRET_KEY` y `ADMIN_PASSWORD` con valores propios. Configurar `APP_URL` con
+la URL HTTPS del servicio. Si se usa una base externa, utilizar el modo TLS
+recomendado por el proveedor. El contenedor ejecuta Alembic al iniciar.
+
+Para conservar DOCX, PDF y evidencias entre reinicios y despliegues, montar
+almacenamiento persistente en `/app/documents`, o indicar la ruta montada con
+`DOCUMENTS_DIR`. El volumen debe permitir escritura al UID 1000. Los planes
+gratuitos con sistema de archivos efímero pueden servir para una prueba, pero
+pierden esos archivos al reemplazar el contenedor. Para trasladar datos
+existentes, restaurar la base y el volumen juntos antes de arrancar.
+
+Compilación local equivalente desde el directorio raíz:
+
+```sh
+docker build -t informesmunicipio-web -f Dockerfile .
+```

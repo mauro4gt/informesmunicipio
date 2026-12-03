@@ -1,5 +1,7 @@
+from pathlib import Path
+
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import Field
 
 
 class Settings(BaseSettings):
@@ -27,8 +29,17 @@ class Settings(BaseSettings):
 
     tz: str = Field(default="America/Guayaquil", alias="TZ")
 
+    frontend_dir: Path | None = None
     documents_dir: str = "/app/documents"
     templates_dir: str = "/app/templates"
+
+    @field_validator("database_url")
+    @classmethod
+    def use_psycopg(cls, value: str) -> str:
+        scheme, separator, rest = value.partition("://")
+        if separator and scheme in {"postgres", "postgresql"}:
+            return f"postgresql+psycopg://{rest}"
+        return value
 
 
 settings = Settings()
